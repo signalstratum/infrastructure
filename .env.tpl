@@ -1,5 +1,7 @@
 # Provider authentication (env vars)
-GITHUB_TOKEN=op://ss-infrastructure/github/api-token
+GITHUB_APP_ID=op://ss-infrastructure/github/github-app-id
+GITHUB_APP_INSTALLATION_ID=op://ss-infrastructure/github/github-app-installation-id
+GITHUB_APP_PEM_FILE=op://ss-infrastructure/github/github-app-private-key
 CLOUDFLARE_API_TOKEN=op://ss-infrastructure/cloudflare/api-token
 
 # R2 backend (S3-compatible)

@@ -86,7 +86,7 @@ ss-infrastructure/
 ├── cloudflare/account-id
 ├── cloudflare/com-zone-id
 ├── cloudflare/io-zone-id
-├── github/api-token
+├── github/github-app-id, github-app-installation-id, github-app-private-key
 └── r2/access-key-id, secret-access-key, url
 ```
 

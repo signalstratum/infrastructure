@@ -16,7 +16,8 @@ locals {
   }
 
   # GitHub
-  owner_node_id = data.github_user.current.node_id
+  owner_login   = "JaredMichaelHawkins"
+  owner_node_id = data.github_user.owner.node_id
 
   # Email routing
   email_destination = "signalstratum@gmail.com"

@@ -27,9 +27,9 @@ output "cloudflare_connectivity" {
 output "github_connectivity" {
   description = "GitHub connectivity verification"
   value = {
-    status           = "✅ Connected"
-    organization     = data.github_organization.signalstratum.name
-    authenticated_as = data.github_user.current.login
+    status       = "✅ Connected"
+    organization = data.github_organization.signalstratum.name
+    owner        = data.github_user.owner.login
   }
 }
 

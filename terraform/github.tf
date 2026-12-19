@@ -10,8 +10,10 @@ data "github_organization" "signalstratum" {
   name = "signalstratum"
 }
 
-data "github_user" "current" {
-  username = "" # Empty string returns authenticated user
+# The organization owner, looked up by name. The provider authenticates as a
+# GitHub App, and an App has no "current user" to ask for.
+data "github_user" "owner" {
+  username = local.owner_login
 }
 
 # =============================================================================
