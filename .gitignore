@@ -53,3 +53,5 @@ Thumbs.db
 
 temp/
 .github/agents/
+# Saved plans (terraform/tokens run procedure)
+tfplan
