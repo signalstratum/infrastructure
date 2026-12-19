@@ -20,14 +20,14 @@ locals {
     for k, z in data.cloudflare_zone.this : k => "com.cloudflare.api.account.zone.${z.zone_id}"
   }
 
-  # Permission-group API names (Cloudflare docs, "API token permissions",
-  # "Permission-groups API name" column). Resolved to IDs below; any name that
-  # does not resolve fails the plan with the list of unresolved names.
+  # Permission-group names as returned by
+  # GET /accounts/{id}/tokens/permission_groups (checked 2026-12-19). Resolved
+  # to IDs below; any name that does not resolve fails the plan with a list.
   permissions = {
     ci_zone = [
       "Zone Read",
       "DNS Write",
-      "DNS Settings Write", # dashboard "DNS Settings: Edit" (DNSSEC); API name UNVERIFIED
+      "Zone DNS Settings Write", # dashboard "DNS Settings: Edit" (DNSSEC)
       "Zone Settings Write",
       "SSL and Certificates Write",
       "Zone WAF Write",
@@ -41,7 +41,7 @@ locals {
       "Access: Service Tokens Write",
       "Zero Trust Write",
       "Cloudflare Tunnel Write",
-      "Turnstile Write",
+      "Turnstile Sites Write",
       "Email Routing Addresses Write",
     ]
     dns_only = [

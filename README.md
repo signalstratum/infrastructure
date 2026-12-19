@@ -84,7 +84,7 @@ terraform/
 
 ```
 ss-infrastructure/
-├── cloudflare/api-token
+├── cloudflare-token-ci/credential   (CI token, managed by terraform/tokens)
 ├── cloudflare/account-id
 ├── cloudflare/com-zone-id
 ├── cloudflare/io-zone-id
