@@ -81,3 +81,34 @@ module "repo_site" {
   owner_bypass_node_id = local.owner_node_id
   topics               = ["blazor", "dotnet", "kubernetes", "skaffold"]
 }
+
+module "repo_devcontainer_features" {
+  source = "./modules/github-repository"
+
+  name        = "devcontainer-features"
+  description = "Dev container Features shared by Signal Stratum projects"
+  visibility  = "private"
+
+  # Private under the Free plan: see repo_site.
+  enable_branch_protection = false
+  allow_auto_merge         = false
+
+  owner_bypass_node_id = local.owner_node_id
+  topics               = ["devcontainers", "skaffold", "pre-commit"]
+}
+
+module "repo_project_template" {
+  source = "./modules/github-repository"
+
+  name        = "project-template"
+  description = "Working environment template for new repositories"
+  visibility  = "private"
+  is_template = true
+
+  # Private under the Free plan: see repo_site.
+  enable_branch_protection = false
+  allow_auto_merge         = false
+
+  owner_bypass_node_id = local.owner_node_id
+  topics               = ["template", "devcontainers", "pre-commit"]
+}
