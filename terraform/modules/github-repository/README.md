@@ -12,7 +12,7 @@ module "repo_example" {
   description = "Example repository"
   visibility  = "private"
 
-  owner_bypass_node_id   = data.github_user.current.node_id
+  owner_bypass_node_id   = data.github_user.owner.node_id
   required_status_checks = ["Terraform", "Test"]
 
   topics = ["terraform", "example"]

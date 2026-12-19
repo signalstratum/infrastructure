@@ -41,7 +41,11 @@ provider "cloudflare" {
 
 provider "github" {
   owner = "signalstratum"
-  # GITHUB_TOKEN env var set by 1Password GitHub Action
+
+  # Authenticates as the Signal Stratum Infra GitHub App. GITHUB_APP_ID,
+  # GITHUB_APP_INSTALLATION_ID and GITHUB_APP_PEM_FILE are set by the 1Password
+  # GitHub Action. The empty block is required for the provider to read them.
+  app_auth {}
 }
 
 provider "onepassword" {

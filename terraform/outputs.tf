@@ -27,37 +27,15 @@ output "cloudflare_connectivity" {
 output "github_connectivity" {
   description = "GitHub connectivity verification"
   value = {
-    status           = "✅ Connected"
-    organization     = data.github_organization.signalstratum.name
-    authenticated_as = data.github_user.current.login
+    status       = "✅ Connected"
+    organization = data.github_organization.signalstratum.name
+    owner        = data.github_user.owner.login
   }
 }
 
 # -----------------------------------------------------------------------------
 # Cloudflare Resources
 # -----------------------------------------------------------------------------
-
-output "virginia_tunnel_id" {
-  description = "Cloudflare Tunnel ID for Virginia cluster"
-  value       = cloudflare_zero_trust_tunnel_cloudflared.virginia_talos.id
-}
-
-output "virginia_tunnel_token" {
-  description = "Tunnel token for cloudflared connector"
-  value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.virginia_talos.token
-  sensitive   = true
-}
-
-output "home_tunnel_id" {
-  description = "Cloudflare Tunnel ID for home LAN"
-  value       = cloudflare_zero_trust_tunnel_cloudflared.home_lan.id
-}
-
-output "home_tunnel_token" {
-  description = "Tunnel token for home LAN cloudflared connector"
-  value       = data.cloudflare_zero_trust_tunnel_cloudflared_token.home_lan.token
-  sensitive   = true
-}
 
 output "gateway_dns_location" {
   description = "Gateway DNS location for router configuration"
