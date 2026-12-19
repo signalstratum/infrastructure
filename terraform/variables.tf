@@ -33,9 +33,9 @@ variable "github_oauth_client_id" {
 variable "github_oauth_client_secret" {
   description = "GitHub OAuth App Client Secret (for Cloudflare Zero Trust)"
 
-  type        = string
-  sensitive   = true
-  default     = ""
+  type      = string
+  sensitive = true
+  default   = ""
 }
 
 # Commented out until ARC (Actions Runner Controller) is deployed
