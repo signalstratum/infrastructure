@@ -4,8 +4,10 @@
 #   - Zone data sources (connectivity verification)
 #   - Zero Trust WARP client settings (split tunnels, enrollment)
 #   - Zero Trust Gateway (DNS filtering, logging)
+#   - Zero Trust Access for the site preview host
 #   - DNS records
 #   - Email routing
+#   - Turnstile and rate limiting for the site contact form
 #   - Security settings (TLS, HTTPS)
 
 # =============================================================================
@@ -100,6 +102,69 @@ resource "cloudflare_zero_trust_access_application" "warp_enrollment" {
 }
 
 # =============================================================================
+# ZERO TRUST ACCESS - Site preview
+# =============================================================================
+# Keeps the staging build of the site behind Access. Same identity providers and
+# allowed_users group as WARP enrollment, plus a service token for monitors and
+# smoke tests (they send CF-Access-Client-Id / CF-Access-Client-Secret headers).
+
+resource "cloudflare_zero_trust_access_service_token" "site_preview_monitor" {
+  account_id = local.cloudflare_account_id
+  name       = "Site preview - monitors and smoke tests"
+  # duration defaults to 8760h (1 year); rotate with client_secret_version.
+}
+
+resource "cloudflare_zero_trust_access_application" "site_preview" {
+  account_id = local.cloudflare_account_id
+  name       = "Signal Stratum site - preview"
+  type       = "self_hosted"
+  domain     = local.site.preview_hostname
+
+  destinations = [
+    { type = "public", uri = local.site.preview_hostname }
+  ]
+
+  session_duration = "24h"
+
+  allowed_idps = concat(
+    [cloudflare_zero_trust_access_identity_provider.email_otp.id],
+    var.github_oauth_client_id != "" ? [cloudflare_zero_trust_access_identity_provider.github[0].id] : []
+  )
+
+  policies = [
+    {
+      name     = "Allow signalstratum users"
+      decision = "allow"
+      include = [
+        { group = { id = cloudflare_zero_trust_access_group.allowed_users.id } }
+      ]
+    },
+    {
+      name     = "Service token - monitors and smoke tests"
+      decision = "non_identity"
+      include = [
+        { service_token = { token_id = cloudflare_zero_trust_access_service_token.site_preview_monitor.id } }
+      ]
+    }
+  ]
+}
+
+module "site_preview_service_token_secret" {
+  source = "./modules/onepassword-item"
+
+  vault_id = data.onepassword_vault.tf_managed.uuid
+  title    = "site-preview-access"
+  url      = "https://${local.site.preview_hostname}/"
+
+  fields = {
+    CF_ACCESS_CLIENT_ID     = cloudflare_zero_trust_access_service_token.site_preview_monitor.client_id
+    CF_ACCESS_CLIENT_SECRET = cloudflare_zero_trust_access_service_token.site_preview_monitor.client_secret
+  }
+
+  tags = ["terraform", "cloudflare", "signalstratum-site"]
+}
+
+# =============================================================================
 # ZERO TRUST GATEWAY - DNS Location
 # =============================================================================
 # DNS location for Gateway filtering and logging
@@ -185,6 +250,17 @@ resource "cloudflare_dns_record" "io_dmarc" {
   ttl     = 3600
 }
 
+# Site preview host -> home cluster tunnel (ingress rule lives in home-lan)
+resource "cloudflare_dns_record" "com_site_preview" {
+  zone_id = local.zones.com.zone_id
+  name    = local.site.preview_hostname
+  type    = "CNAME"
+  content = local.site.tunnel_cname
+  proxied = true
+  ttl     = 1 # automatic; required for proxied records
+  comment = "Signal Stratum site preview - home cluster tunnel, behind Access"
+}
+
 # =============================================================================
 # EMAIL ROUTING
 # =============================================================================
@@ -233,6 +309,69 @@ resource "cloudflare_email_routing_catch_all" "io" {
   actions  = [{ type = "forward", value = [local.email_destination] }]
 
   depends_on = [cloudflare_email_routing_dns.io, cloudflare_email_routing_address.primary]
+}
+
+# =============================================================================
+# SITE CONTACT FORM - Turnstile and rate limiting
+# =============================================================================
+# The form on /contact posts to /contact/send, which verifies the Turnstile
+# token server-side. The site reads both keys from Kubernetes Secret
+# site-turnstile (namespace signalstratum), synced by the 1Password Operator from
+# the item below (vault ss-tf-managed). The widget secret is also stored in Terraform state.
+
+resource "cloudflare_turnstile_widget" "site_contact" {
+  account_id = local.cloudflare_account_id
+  name       = "signalstratum.com contact form"
+  mode       = "managed"
+  domains    = sort([local.zones.com.name, local.site.preview_hostname])
+}
+
+data "onepassword_vault" "tf_managed" {
+  name = local.onepassword_tf_vault
+}
+
+module "site_turnstile_secret" {
+  source = "./modules/onepassword-item"
+
+  vault_id = data.onepassword_vault.tf_managed.uuid
+  title    = "site-turnstile"
+  url      = "https://dash.cloudflare.com/${local.cloudflare_account_id}/turnstile"
+
+  # Field labels become the Secret's keys, which the site reads as env vars.
+  fields = {
+    Contact__Turnstile__SiteKey   = cloudflare_turnstile_widget.site_contact.sitekey
+    Contact__Turnstile__SecretKey = cloudflare_turnstile_widget.site_contact.secret
+  }
+
+  tags = ["terraform", "cloudflare", "signalstratum-site"]
+}
+
+# Zone entry-point ruleset for the http_ratelimit phase (one per zone).
+# Free plan: one rule, path field only, counted per IP per colo, 10 s period and
+# 10 s mitigation timeout. Applies to every host in the zone, preview included.
+resource "cloudflare_ruleset" "com_rate_limit" {
+  zone_id     = local.zones.com.zone_id
+  name        = "default"
+  description = "Zone rate limiting rules"
+  kind        = "zone"
+  phase       = "http_ratelimit"
+
+  rules = [
+    {
+      ref         = "site_contact_send"
+      description = "Contact form submissions (/contact/send)"
+      expression  = "(http.request.uri.path eq \"/contact/send\")"
+      action      = "block"
+      enabled     = true
+
+      ratelimit = {
+        characteristics     = ["cf.colo.id", "ip.src"]
+        period              = 10
+        requests_per_period = 3
+        mitigation_timeout  = 10
+      }
+    }
+  ]
 }
 
 # =============================================================================
