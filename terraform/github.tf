@@ -72,9 +72,11 @@ module "repo_site" {
   description = "Signal Stratum website"
   visibility  = "private"
 
-  # GitHub refuses branch protection on private repositories under the org's
-  # Free plan, so it stays off until the repository is public or the plan changes.
+  # Under the org's Free plan, GitHub refuses branch protection on private
+  # repositories and ignores auto-merge. Both stay off until the repository
+  # is public or the plan changes.
   enable_branch_protection = false
+  allow_auto_merge         = false
 
   owner_bypass_node_id = local.owner_node_id
   topics               = ["blazor", "dotnet", "kubernetes", "skaffold"]
