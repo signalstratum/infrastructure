@@ -64,3 +64,18 @@ module "repo_talos_clusters" {
   required_status_checks = ["Terraform"]
   topics                 = ["kubernetes", "talos", "hetzner-cloud", "terraform"]
 }
+
+module "repo_site" {
+  source = "./modules/github-repository"
+
+  name        = "site"
+  description = "Signal Stratum website"
+  visibility  = "private"
+
+  # GitHub refuses branch protection on private repositories under the org's
+  # Free plan, so it stays off until the repository is public or the plan changes.
+  enable_branch_protection = false
+
+  owner_bypass_node_id = local.owner_node_id
+  topics               = ["blazor", "dotnet", "kubernetes", "skaffold"]
+}
