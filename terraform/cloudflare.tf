@@ -8,6 +8,7 @@
 #   - DNS records
 #   - Email routing
 #   - Turnstile and rate limiting for the site contact form
+#   - Public site DNS, www redirect, bot protection
 #   - DNSSEC
 #   - Security settings (TLS, HTTPS)
 
@@ -262,6 +263,28 @@ resource "cloudflare_dns_record" "com_site_preview" {
   comment = "Signal Stratum site preview - home cluster tunnel, behind Access"
 }
 
+# Public site: apex (CNAME flattening) and www -> home cluster tunnel. No Access
+# app on these hosts. www is redirected to the apex by the rule below.
+resource "cloudflare_dns_record" "com_site_apex" {
+  zone_id = local.zones.com.zone_id
+  name    = local.zones.com.name
+  type    = "CNAME"
+  content = local.site.tunnel_cname
+  proxied = true
+  ttl     = 1
+  comment = "Signal Stratum site - home cluster tunnel (public)"
+}
+
+resource "cloudflare_dns_record" "com_site_www" {
+  zone_id = local.zones.com.zone_id
+  name    = "www.${local.zones.com.name}"
+  type    = "CNAME"
+  content = local.site.tunnel_cname
+  proxied = true
+  ttl     = 1
+  comment = "Signal Stratum site - redirected to the apex at the edge"
+}
+
 # =============================================================================
 # EMAIL ROUTING
 # =============================================================================
@@ -373,6 +396,55 @@ resource "cloudflare_ruleset" "com_rate_limit" {
       }
     }
   ]
+}
+
+# =============================================================================
+# SITE PUBLIC LAUNCH - redirect and bot protection (signalstratum.com)
+# =============================================================================
+
+# Single Redirects entry point (one per zone): www -> apex, keeping path and query.
+resource "cloudflare_ruleset" "com_redirects" {
+  zone_id     = local.zones.com.zone_id
+  name        = "default"
+  description = "Zone single redirects"
+  kind        = "zone"
+  phase       = "http_request_dynamic_redirect"
+
+  rules = [
+    {
+      ref         = "www_to_apex"
+      description = "www.signalstratum.com -> signalstratum.com"
+      expression  = "(http.host eq \"www.${local.zones.com.name}\")"
+      action      = "redirect"
+      enabled     = true
+
+      action_parameters = {
+        from_value = {
+          status_code           = 301
+          preserve_query_string = true
+          target_url = {
+            expression = "concat(\"https://${local.zones.com.name}\", http.request.uri.path)"
+          }
+        }
+      }
+    }
+  ]
+}
+
+# Bot Fight Mode (Free). Its JavaScript detections are always on and cannot be
+# skipped by WAF rules; they inject an inline bootstrap that needs a CSP nonce
+# in the response header (Cloudflare copies the header's nonce).
+# AI crawlers: training is disallowed (robots.txt plus an edge block for pure
+# training crawlers once preference sync is on); AI search and AI assistants or
+# agents are allowed. "block" for training would also block mixed-purpose
+# crawlers that serve search.
+resource "cloudflare_bot_management" "com" {
+  zone_id                     = local.zones.com.zone_id
+  fight_mode                  = true
+  ai_training                 = "disallow"
+  aisearch                    = "disabled"
+  ai_user                     = "disabled"
+  bot_preference_sync_enabled = true
 }
 
 # =============================================================================
