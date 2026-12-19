@@ -20,7 +20,7 @@ locals {
   # cloudflared tunnel, which is in this Cloudflare account.
   site = {
     preview_hostname = "preview.signalstratum.com"
-    tunnel_cname     = "79e7271a-7edc-40e8-9a5c-6990ed3ca605.cfargotunnel.com"
+    tunnel_cname     = "${cloudflare_zero_trust_tunnel_cloudflared.home.id}.cfargotunnel.com"
   }
 
   # 1Password vault for Terraform-generated secrets. The cluster's 1Password
@@ -33,4 +33,5 @@ locals {
 
   # Email routing
   email_destination = "signalstratum@gmail.com"
+  email_owner       = "jaredmichaelhawkins@proton.me"
 }

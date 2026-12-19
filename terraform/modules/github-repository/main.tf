@@ -102,7 +102,6 @@ resource "github_repository" "this" {
   has_issues      = var.has_issues
   has_wiki        = false
   has_projects    = false
-  has_downloads   = false
   has_discussions = false
 
   # Merge settings (squash only, clean history)

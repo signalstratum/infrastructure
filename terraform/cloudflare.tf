@@ -167,6 +167,38 @@ module "site_preview_service_token_secret" {
 }
 
 # =============================================================================
+# ZERO TRUST TUNNEL - home cluster
+# =============================================================================
+# The only live tunnel. cloudflared on the home cluster runs it with a local
+# config.yaml (ingress lives in home-lan). config_src must stay "cloudflare" to
+# match the live tunnel: in provider 5.x changing it forces a REPLACEMENT, which
+# would give the tunnel a new ID and break every CNAME that points at it. Do not
+# edit this tunnel's configuration in the dashboard (it would override the
+# local ingress). The tunnel secret is not managed here.
+
+resource "cloudflare_zero_trust_tunnel_cloudflared" "home" {
+  account_id = local.cloudflare_account_id
+  name       = "tc-external-dns"
+  config_src = "cloudflare"
+}
+
+import {
+  to = cloudflare_zero_trust_tunnel_cloudflared.home
+  id = "${local.cloudflare_account_id}/79e7271a-7edc-40e8-9a5c-6990ed3ca605"
+}
+
+resource "cloudflare_zero_trust_tunnel_cloudflared_virtual_network" "default" {
+  account_id         = local.cloudflare_account_id
+  name               = "lan"
+  is_default_network = true
+}
+
+import {
+  to = cloudflare_zero_trust_tunnel_cloudflared_virtual_network.default
+  id = "${local.cloudflare_account_id}/699fce46-842e-43c7-b931-8c76c3259710"
+}
+
+# =============================================================================
 # ZERO TRUST GATEWAY - DNS Location
 # =============================================================================
 # DNS location for Gateway filtering and logging
@@ -182,6 +214,10 @@ resource "cloudflare_zero_trust_dns_location" "home_lan" {
 
   # Enables ECS (EDNS Client Subnet) for better geo-routing
   ecs_support = false
+
+  # Default location for WARP clients. Replaces the old hand-made "lan"
+  # location, which is deleted after this applies.
+  client_default = true
 }
 
 # =============================================================================
@@ -238,7 +274,7 @@ resource "cloudflare_zero_trust_device_default_profile" "warp_settings" {
 # DMARC records for email authentication
 resource "cloudflare_dns_record" "com_dmarc" {
   zone_id = local.zones.com.zone_id
-  name    = "_dmarc"
+  name    = "_dmarc.${local.zones.com.name}"
   type    = "TXT"
   content = "v=DMARC1; p=quarantine; rua=mailto:dmarc@${local.zones.com.name}"
   ttl     = 3600
@@ -246,10 +282,26 @@ resource "cloudflare_dns_record" "com_dmarc" {
 
 resource "cloudflare_dns_record" "io_dmarc" {
   zone_id = local.zones.io.zone_id
-  name    = "_dmarc"
+  name    = "_dmarc.${local.zones.io.name}"
   type    = "TXT"
   content = "v=DMARC1; p=quarantine; rua=mailto:dmarc@${local.zones.io.name}"
   ttl     = 3600
+}
+
+# CAA: only listed CAs may issue. Cloudflare adds CAA records for its own
+# Universal SSL CAs automatically; Let's Encrypt is for cert-manager (DNS-01).
+resource "cloudflare_dns_record" "caa" {
+  for_each = local.zones
+
+  zone_id = each.value.zone_id
+  name    = each.value.name
+  type    = "CAA"
+  ttl     = 3600
+  data = {
+    flags = 0
+    tag   = "issue"
+    value = "letsencrypt.org"
+  }
 }
 
 # Site preview host -> home cluster tunnel (ingress rule lives in home-lan)
@@ -295,6 +347,17 @@ resource "cloudflare_email_routing_address" "primary" {
   email      = local.email_destination
 }
 
+# Owner's personal mailbox; destination for the jared@ rules below.
+resource "cloudflare_email_routing_address" "owner" {
+  account_id = local.cloudflare_account_id
+  email      = local.email_owner
+}
+
+import {
+  to = cloudflare_email_routing_address.owner
+  id = "${local.cloudflare_account_id}/41f09ce75238409c95a2997599bec350"
+}
+
 # signalstratum.com
 resource "cloudflare_email_routing_settings" "com" {
   zone_id = local.zones.com.zone_id
@@ -323,6 +386,51 @@ resource "cloudflare_email_routing_settings" "io" {
 resource "cloudflare_email_routing_dns" "io" {
   zone_id    = local.zones.io.zone_id
   depends_on = [cloudflare_email_routing_settings.io]
+}
+
+# Literal rules created in the dashboard, now managed here. The .com ones go
+# away with the Proton cutover.
+resource "cloudflare_email_routing_rule" "com_jared" {
+  zone_id  = local.zones.com.zone_id
+  enabled  = true
+  priority = 0
+  matchers = [{ type = "literal", field = "to", value = "jared@${local.zones.com.name}" }]
+  actions  = [{ type = "forward", value = [local.email_owner] }]
+
+  depends_on = [cloudflare_email_routing_address.owner]
+}
+
+import {
+  to = cloudflare_email_routing_rule.com_jared
+  id = "${local.zones.com.zone_id}/be038295794b4e8d8987af3e1cdffc69"
+}
+
+resource "cloudflare_email_routing_rule" "com_finance" {
+  zone_id  = local.zones.com.zone_id
+  enabled  = true
+  priority = 0
+  matchers = [{ type = "literal", field = "to", value = "finance@${local.zones.com.name}" }]
+  actions  = [{ type = "forward", value = [local.email_destination] }]
+}
+
+import {
+  to = cloudflare_email_routing_rule.com_finance
+  id = "${local.zones.com.zone_id}/2bb00f1c1e48455fafb85086cbf13822"
+}
+
+resource "cloudflare_email_routing_rule" "io_jared" {
+  zone_id  = local.zones.io.zone_id
+  enabled  = true
+  priority = 0
+  matchers = [{ type = "literal", field = "to", value = "jared@${local.zones.io.name}" }]
+  actions  = [{ type = "forward", value = [local.email_owner] }]
+
+  depends_on = [cloudflare_email_routing_address.owner]
+}
+
+import {
+  to = cloudflare_email_routing_rule.io_jared
+  id = "${local.zones.io.zone_id}/a62737e9356a498e87ca66745e945f5a"
 }
 
 resource "cloudflare_email_routing_catch_all" "io" {
