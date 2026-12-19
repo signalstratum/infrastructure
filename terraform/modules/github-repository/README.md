@@ -38,6 +38,7 @@ module "repo_example" {
 | `auto_init` | Initialize with README | `bool` | `false` | no |
 | `topics` | Repository topics/tags | `list(string)` | `[]` | no |
 | `enable_branch_protection` | Enable branch protection | `bool` | `true` | no |
+| `allow_auto_merge` | Allow auto-merge (ignored by GitHub on private repositories under the Free plan) | `bool` | `true` | no |
 | `required_status_checks` | Required CI status checks | `list(string)` | `["Terraform"]` | no |
 | `owner_bypass_node_id` | Node ID of user who can bypass branch protection | `string` | - | yes |
 | `homepage_url` | Repository homepage URL | `string` | `null` | no |

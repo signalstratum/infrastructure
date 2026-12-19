@@ -54,6 +54,12 @@ variable "enable_branch_protection" {
   description = "Enable branch protection (disable if using org ruleset)"
 }
 
+variable "allow_auto_merge" {
+  type        = bool
+  default     = true
+  description = "Allow auto-merge (GitHub ignores it on private repositories under the Free plan)"
+}
+
 variable "required_status_checks" {
   type        = list(string)
   default     = ["Terraform"]
@@ -103,7 +109,7 @@ resource "github_repository" "this" {
   allow_merge_commit     = false
   allow_squash_merge     = true
   allow_rebase_merge     = false
-  allow_auto_merge       = true
+  allow_auto_merge       = var.allow_auto_merge
   delete_branch_on_merge = true
 
   # Security
