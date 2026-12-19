@@ -9,7 +9,6 @@ IaC for Signal Stratum. Terraform manages Cloudflare and GitHub resources, with 
 | DNS (signalstratum.com, .io) | Cloudflare |
 | Email routing → Gmail | Cloudflare |
 | Zone security (TLS 1.2+, strict SSL) | Cloudflare |
-| Zero Trust tunnel (Virginia Talos cluster) | Cloudflare |
 | Repositories + branch protection | GitHub |
 | Actions permissions (allowed orgs) | GitHub |
 
@@ -29,7 +28,7 @@ flowchart TB
     end
 
     subgraph infra["Infrastructure"]
-        cloudflare["Cloudflare<br/>DNS, Email, Security, Tunnel"]
+        cloudflare["Cloudflare<br/>DNS, Email, Security, Zero Trust"]
         github_api["GitHub<br/>Repos, Branch Protection"]
         state["R2 Backend<br/>tfstate"]
     end
@@ -72,7 +71,7 @@ terraform/
 ├── variables.tf    # Inputs (via TF_VAR_ from 1Password)
 ├── locals.tf       # Computed values
 ├── outputs.tf      # All outputs
-├── cloudflare.tf   # Zones, tunnel, DNS, email, security
+├── cloudflare.tf   # Zones, Zero Trust, DNS, email, security
 ├── github.tf       # Org settings, repositories
 └── modules/
     ├── github-repository/   # Standardized repo + branch protection

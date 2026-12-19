@@ -15,9 +15,6 @@ locals {
     }
   }
 
-  # 1Password
-  onepassword_enabled = var.onepassword_vault_id != null
-
   # GitHub
   owner_node_id = data.github_user.current.node_id
 

@@ -18,12 +18,6 @@ variable "cloudflare_zone_id_io" {
   type        = string
 }
 
-variable "onepassword_vault_id" {
-  description = "1Password vault ID for storing Terraform-generated secrets (optional)"
-  type        = string
-  default     = null
-}
-
 # -----------------------------------------------------------------------------
 # GitHub App - Signal Stratum Infra
 # -----------------------------------------------------------------------------
