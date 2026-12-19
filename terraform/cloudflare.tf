@@ -229,21 +229,11 @@ resource "cloudflare_zero_trust_dns_location" "home_lan" {
 resource "cloudflare_zero_trust_device_default_profile" "warp_settings" {
   account_id = local.cloudflare_account_id
 
-  # Split tunnel: Include mode - route only these CIDRs through WARP
+  # Split tunnel: Include mode - route only these CIDRs through WARP.
+  # The Virginia Talos cluster and its tunnel are gone (removed 2026-12-19).
+  # The home LAN entry stays; it needs a private route on the home tunnel
+  # before WARP can reach it (none exists today).
   include = [
-    # Hetzner Cloud - Virginia Talos cluster
-    {
-      address     = "10.0.0.0/16"
-      description = "Hetzner Cloud private network - Virginia Talos cluster"
-    },
-    {
-      address     = "10.244.0.0/16"
-      description = "Kubernetes Pod CIDR - Virginia Talos cluster"
-    },
-    {
-      address     = "10.96.0.0/12"
-      description = "Kubernetes Service CIDR - Virginia Talos cluster"
-    },
     # Home LAN - tool-chain.io
     {
       address     = "192.168.1.0/24"
