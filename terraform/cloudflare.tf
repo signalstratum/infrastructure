@@ -441,6 +441,7 @@ resource "cloudflare_ruleset" "com_redirects" {
 resource "cloudflare_bot_management" "com" {
   zone_id                     = local.zones.com.zone_id
   fight_mode                  = true
+  enable_js                   = true # the API rejects fight_mode without it (10400)
   ai_training                 = "disallow"
   aisearch                    = "disabled"
   ai_user                     = "disabled"
