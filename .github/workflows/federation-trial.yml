@@ -1,0 +1,49 @@
+# Throwaway trial. Question: can a workflow run authenticate as the Signal Stratum
+# Infra GitHub App through workload federation, on a branch push and on a pull
+# request? Delete this file, its two branches and the App's trial policies when done.
+name: Federation trial
+
+on:
+  push:
+    branches: [trial/federation, trial/federation-base]
+  pull_request:
+    branches: [trial/federation-base]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  trial:
+    name: Federation trial
+    runs-on: ubuntu-latest
+    # Same guard as the Terraform workflow: never run for pull requests from forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork != true
+    steps:
+      - name: Show the identity claims this run carries
+        run: |
+          # Any audience works for reading claims. The token itself is never printed.
+          resp=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=claims-only")
+          payload=$(printf '%s' "$resp" | jq -r '.value' | cut -d. -f2 | tr '_-' '/+')
+          while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="$payload="; done
+          printf '%s' "$payload" | base64 -d | jq '{event_name, ref, ref_type, base_ref, head_ref, workflow_ref, job_workflow_ref, repository}'
+
+      - name: Ask for an App token through federation
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23liDqsn0DDkRiDU4Y
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OUTCOME: ${{ steps.app.outcome }}
+        run: |
+          echo "token step outcome: $OUTCOME"
+          if [ "$OUTCOME" = "success" ]; then
+            echo "read-only call with the App token:"
+            gh api /orgs/signalstratum/actions/permissions --jq '"  allowed_actions=\(.allowed_actions)"'
+          else
+            echo "::warning::This run could not authenticate as the App through federation."
+          fi
