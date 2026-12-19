@@ -8,6 +8,7 @@
 #   - DNS records
 #   - Email routing
 #   - Turnstile and rate limiting for the site contact form
+#   - DNSSEC
 #   - Security settings (TLS, HTTPS)
 
 # =============================================================================
@@ -422,6 +423,65 @@ resource "cloudflare_zone_setting" "com_brotli" {
   value      = "on"
 }
 
+# Launch hardening (signalstratum.com). Pins current values that matter for the
+# site's CSP and caching, and turns off features that rewrite HTML.
+
+# HSTS is set in one place, here at the edge (zone-wide); the app does not send
+# it. No preload yet: it needs a 12-month max-age and is hard to undo. nosniff is
+# left to the app's own headers to avoid duplicates.
+resource "cloudflare_zone_setting" "com_security_header" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "security_header"
+  value = {
+    strict_transport_security = {
+      enabled            = true
+      max_age            = 15552000 # 180 days
+      include_subdomains = true
+      preload            = false
+      nosniff            = false
+    }
+  }
+}
+
+# Rewrites mailto: links and injects a decoder script; breaks the CSP.
+resource "cloudflare_zone_setting" "com_email_obfuscation" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "email_obfuscation"
+  value      = "off"
+}
+
+# Rewrites script tags; breaks the CSP. Already off; pinned.
+resource "cloudflare_zone_setting" "com_rocket_loader" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "rocket_loader"
+  value      = "off"
+}
+
+# 0 = respect the origin's Cache-Control (long-lived for fingerprinted assets).
+resource "cloudflare_zone_setting" "com_browser_cache_ttl" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "browser_cache_ttl"
+  value      = 0
+}
+
+resource "cloudflare_zone_setting" "com_browser_check" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "browser_check"
+  value      = "on"
+}
+
+resource "cloudflare_zone_setting" "com_http3" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "http3"
+  value      = "on"
+}
+
+resource "cloudflare_zone_setting" "com_opportunistic_encryption" {
+  zone_id    = local.zones.com.zone_id
+  setting_id = "opportunistic_encryption"
+  value      = "on"
+}
+
 # signalstratum.io
 resource "cloudflare_zone_setting" "io_ssl" {
   zone_id    = local.zones.io.zone_id
@@ -463,4 +523,20 @@ resource "cloudflare_zone_setting" "io_brotli" {
   zone_id    = local.zones.io.zone_id
   setting_id = "brotli"
   value      = "on"
+}
+
+# =============================================================================
+# DNSSEC
+# =============================================================================
+# Both domains are registered with Cloudflare Registrar, which publishes the DS
+# record automatically once DNSSEC is active.
+
+resource "cloudflare_zone_dnssec" "com" {
+  zone_id = local.zones.com.zone_id
+  status  = "active"
+}
+
+resource "cloudflare_zone_dnssec" "io" {
+  zone_id = local.zones.io.zone_id
+  status  = "active"
 }
