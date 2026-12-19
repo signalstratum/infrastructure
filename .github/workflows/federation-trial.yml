@@ -1,6 +1,7 @@
 # Throwaway trial. Question: can a workflow run authenticate as the Signal Stratum
 # Infra GitHub App through workload federation, on a branch push and on a pull
 # request? Delete this file, its two branches and the App's trial policies when done.
+# Head branch of the trial. This line exists only so a pull request has a difference.
 name: Federation trial
 
 on:
