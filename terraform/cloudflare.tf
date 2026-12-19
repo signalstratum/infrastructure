@@ -104,6 +104,35 @@ resource "cloudflare_zero_trust_access_application" "warp_enrollment" {
 }
 
 # =============================================================================
+# ZERO TRUST ORGANIZATION
+# =============================================================================
+# Imported 2026-12-19. Independent MFA (Access-managed TOTP, biometrics or a
+# security key, separate from the IdP) is turned on here and required per app.
+
+resource "cloudflare_zero_trust_organization" "this" {
+  account_id                  = local.cloudflare_account_id
+  name                        = "toolchain.cloudflareaccess.com"
+  auth_domain                 = "signalstratum.cloudflareaccess.com"
+  allow_authenticate_via_warp = true
+  warp_auth_session_duration  = "8h"
+  is_ui_read_only             = false
+
+  # Pinned to live values so the import changes nothing else.
+  deny_unmatched_requests                     = false
+  deny_unmatched_requests_exempted_zone_names = []
+
+  mfa_config = {
+    allowed_authenticators = ["totp", "biometrics", "security_key"]
+    session_duration       = "24h"
+  }
+}
+
+import {
+  to = cloudflare_zero_trust_organization.this
+  id = local.cloudflare_account_id
+}
+
+# =============================================================================
 # ZERO TRUST ACCESS - Site preview
 # =============================================================================
 # Keeps the staging build of the site behind Access. Same identity providers and
@@ -127,6 +156,14 @@ resource "cloudflare_zero_trust_access_application" "site_preview" {
   ]
 
   session_duration = "24h"
+
+  # Independent MFA on top of the IdP login: first visit enrolls an
+  # authenticator; re-prompted every 24h.
+  mfa_config = {
+    allowed_authenticators = ["totp", "biometrics", "security_key"]
+    mfa_disabled           = false
+    session_duration       = "24h"
+  }
 
   allowed_idps = concat(
     [cloudflare_zero_trust_access_identity_provider.email_otp.id],
@@ -476,6 +513,45 @@ module "site_turnstile_secret" {
   }
 
   tags = ["terraform", "cloudflare", "signalstratum-site"]
+}
+
+# Zone entry-point ruleset for WAF custom rules (Free plan: up to 5 rules, no
+# regex). Applies to every host in the zone, preview included.
+resource "cloudflare_ruleset" "com_waf_custom" {
+  zone_id     = local.zones.com.zone_id
+  name        = "default"
+  description = "Zone WAF custom rules"
+  kind        = "zone"
+  phase       = "http_request_firewall_custom"
+
+  rules = [
+    {
+      ref         = "block_probe_paths"
+      description = "Block scanner probes for files and apps this site does not have"
+      expression  = <<-EOT
+        (starts_with(http.request.uri.path, "/.") and not starts_with(http.request.uri.path, "/.well-known/"))
+        or ends_with(lower(http.request.uri.path), ".php")
+        or starts_with(lower(http.request.uri.path), "/wp-")
+        or starts_with(lower(http.request.uri.path), "/cgi-bin")
+      EOT
+      action      = "block"
+      enabled     = true
+    },
+    {
+      ref         = "allowed_methods"
+      description = "Only GET, HEAD and POST"
+      expression  = "not (http.request.method in {\"GET\" \"HEAD\" \"POST\"})"
+      action      = "block"
+      enabled     = true
+    },
+    {
+      ref         = "contact_post_only"
+      description = "The contact form endpoint only accepts POST"
+      expression  = "(http.request.uri.path eq \"/contact/send\" and http.request.method ne \"POST\")"
+      action      = "block"
+      enabled     = true
+    },
+  ]
 }
 
 # Zone entry-point ruleset for the http_ratelimit phase (one per zone).
