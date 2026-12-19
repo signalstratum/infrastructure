@@ -7,7 +7,9 @@ IaC for Signal Stratum. Terraform manages Cloudflare and GitHub resources, with 
 | Resource | Provider |
 |----------|----------|
 | DNS (signalstratum.com, .io) | Cloudflare |
-| Email routing → Gmail | Cloudflare |
+| Email routing (forwards to Gmail/Proton) | Cloudflare |
+| Site edge: preview Access, Turnstile, rate limit, redirects, bot settings | Cloudflare |
+| Zero Trust: Access, WARP profile, Gateway location, home tunnel | Cloudflare |
 | Zone security (TLS 1.2+, strict SSL) | Cloudflare |
 | Repositories + branch protection | GitHub |
 | Actions permissions (allowed orgs) | GitHub |
