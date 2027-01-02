@@ -27,8 +27,8 @@ data "cloudflare_zone" "io" {
 # =============================================================================
 # ZERO TRUST ACCESS - Enrollment & Identity
 # =============================================================================
-# Identity providers for WARP device enrollment
-# Allows: GitHub org members, email OTP as fallback
+# Identity providers for WARP device enrollment and the site preview
+# Entra first. GitHub and email OTP also work, and do not depend on Entra.
 
 resource "cloudflare_zero_trust_access_identity_provider" "email_otp" {
   account_id = local.cloudflare_account_id
@@ -46,6 +46,22 @@ resource "cloudflare_zero_trust_access_identity_provider" "github" {
   config = {
     client_id     = var.github_oauth_client_id
     client_secret = var.github_oauth_client_secret
+  }
+}
+
+# Entra through SAML: no client secret, only a public certificate. The app on the
+# Entra side is made by hand, like the AWS and Databricks ones.
+# The certificate ends on 31 December 2029. Renew it before then.
+resource "cloudflare_zero_trust_access_identity_provider" "entra" {
+  account_id = local.cloudflare_account_id
+  name       = "Entra"
+  type       = "saml"
+
+  config = {
+    sso_target_url       = "https://login.microsoftonline.com/${local.entra_tenant_id}/saml2"
+    issuer_url           = "https://sts.windows.net/${local.entra_tenant_id}/"
+    idp_public_certs     = [file("${path.module}/entra-saml.pem")]
+    email_attribute_name = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
   }
 }
 
@@ -85,9 +101,12 @@ resource "cloudflare_zero_trust_access_application" "warp_enrollment" {
 
   session_duration = "720h" # 30 days
 
-  # Allow both GitHub and Email OTP login methods
+  # Allow the Entra, GitHub and Email OTP login methods
   allowed_idps = concat(
-    [cloudflare_zero_trust_access_identity_provider.email_otp.id],
+    [
+      cloudflare_zero_trust_access_identity_provider.entra.id,
+      cloudflare_zero_trust_access_identity_provider.email_otp.id,
+    ],
     var.github_oauth_client_id != "" ? [cloudflare_zero_trust_access_identity_provider.github[0].id] : []
   )
 
@@ -166,7 +185,10 @@ resource "cloudflare_zero_trust_access_application" "site_preview" {
   }
 
   allowed_idps = concat(
-    [cloudflare_zero_trust_access_identity_provider.email_otp.id],
+    [
+      cloudflare_zero_trust_access_identity_provider.entra.id,
+      cloudflare_zero_trust_access_identity_provider.email_otp.id,
+    ],
     var.github_oauth_client_id != "" ? [cloudflare_zero_trust_access_identity_provider.github[0].id] : []
   )
 
