@@ -383,6 +383,16 @@ resource "cloudflare_dns_record" "io_dmarc" {
   ttl     = 3600
 }
 
+# Proves to Cloudflare that the domain is mine, for sign-in to the dashboard
+# through Entra. That sign-in is managed in my private infrastructure repository.
+resource "cloudflare_dns_record" "com_dashboard_sso" {
+  zone_id = local.zones.com.zone_id
+  name    = local.zones.com.name
+  type    = "TXT"
+  content = "cloudflare_dashboard_sso=736ae7abf90f648fa68f09bcd3e6e45c"
+  ttl     = 3600
+}
+
 # CAA: only listed CAs may issue. Cloudflare adds CAA records for its own
 # Universal SSL CAs automatically; Let's Encrypt is for cert-manager (DNS-01).
 resource "cloudflare_dns_record" "caa" {
