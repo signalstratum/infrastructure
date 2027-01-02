@@ -5,6 +5,7 @@
 #   - Zero Trust WARP client settings (split tunnels, enrollment)
 #   - Zero Trust Gateway (DNS filtering, logging)
 #   - Zero Trust Access for the site preview host
+#   - Zero Trust Access App Launcher (independent MFA enrollment)
 #   - DNS records
 #   - Email routing
 #   - Turnstile and rate limiting for the site contact form
@@ -27,7 +28,7 @@ data "cloudflare_zone" "io" {
 # =============================================================================
 # ZERO TRUST ACCESS - Enrollment & Identity
 # =============================================================================
-# Identity providers for WARP device enrollment and the site preview
+# Identity providers for WARP device enrollment, the App Launcher and the site preview
 # Entra first. GitHub and email OTP also work, and do not depend on Entra.
 
 resource "cloudflare_zero_trust_access_identity_provider" "email_otp" {
@@ -149,6 +150,41 @@ resource "cloudflare_zero_trust_organization" "this" {
 import {
   to = cloudflare_zero_trust_organization.this
   id = local.cloudflare_account_id
+}
+
+# =============================================================================
+# ZERO TRUST ACCESS - App Launcher
+# =============================================================================
+# Users enroll their independent MFA authenticator in the App Launcher
+# (signalstratum.cloudflareaccess.com > Account > MFA devices). Cloudflare leaves
+# the launcher disabled until it has a policy, so an app that requires MFA sends
+# a first-time user to a dead end. Same identity providers and allowed_users
+# group as the site preview. No mfa_config here: the provider accepts it only on
+# self_hosted, ssh, vnc, rdp and infrastructure applications.
+
+resource "cloudflare_zero_trust_access_application" "app_launcher" {
+  account_id = local.cloudflare_account_id
+  type       = "app_launcher"
+
+  session_duration = "24h"
+
+  allowed_idps = concat(
+    [
+      cloudflare_zero_trust_access_identity_provider.entra.id,
+      cloudflare_zero_trust_access_identity_provider.email_otp.id,
+    ],
+    var.github_oauth_client_id != "" ? [cloudflare_zero_trust_access_identity_provider.github[0].id] : []
+  )
+
+  policies = [
+    {
+      name     = "Allow signalstratum users"
+      decision = "allow"
+      include = [
+        { group = { id = cloudflare_zero_trust_access_group.allowed_users.id } }
+      ]
+    }
+  ]
 }
 
 # =============================================================================
