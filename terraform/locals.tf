@@ -27,6 +27,9 @@ locals {
   # Operator reads items from it (and from ss-cluster).
   onepassword_tf_vault = "ss-tf-managed"
 
+  # Entra tenant that signs me in to Cloudflare Access
+  entra_tenant_id = "ba2be3ed-a923-4490-806a-101d61223550"
+
   # GitHub
   owner_login   = "JaredMichaelHawkins"
   owner_node_id = data.github_user.owner.node_id
